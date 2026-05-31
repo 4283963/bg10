@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>室内植物工厂 - 自动化水培控制系统</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #e0e0e0;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            padding: 30px 0;
+            border-bottom: 1px solid #333;
+            margin-bottom: 30px;
+        }
+
+        header h1 {
+            font-size: 2.5rem;
+            color: #4ade80;
+            margin-bottom: 10px;
+        }
+
+        header p {
+            color: #888;
+            font-size: 1.1rem;
+        }
+
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 15px 25px;
+            border-radius: 12px;
+            margin-bottom: 25px;
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #4ade80;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .card h2 {
+            color: #4ade80;
+            margin-bottom: 20px;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .tank-info {
+            background: rgba(74, 222, 128, 0.1);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 15px;
+        }
+
+        .tank-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .tank-id {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: #4ade80;
+        }
+
+        .stage-badge {
+            background: #6366f1;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+        }
+
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+        }
+
+        .metric {
+            background: rgba(0, 0, 0, 0.2);
+            padding: 12px;
+            border-radius: 8px;
+        }
+
+        .metric-label {
+            font-size: 0.8rem;
+            color: #888;
+            margin-bottom: 5px;
+        }
+
+        .metric-value {
+            font-size: 1.4rem;
+            font-weight: 700;
+        }
+
+        .metric-value.ec { color: #fbbf24; }
+        .metric-value.level { color: #60a5fa; }
+        .metric-value.temp { color: #f87171; }
+        .metric-value.time { color: #a78bfa; }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+        }
+
+        .big-chart {
+            height: 400px;
+        }
+
+        .chart-section {
+            grid-column: 1 / -1;
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        select, button {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #e0e0e0;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+
+        select:hover, button:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .valve-log {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .log-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+        }
+
+        .log-item.water { border-left: 3px solid #60a5fa; }
+        .log-item.nutrient { border-left: 3px solid #fbbf24; }
+
+        .log-time {
+            color: #888;
+            font-size: 0.8rem;
+        }
+
+        .legend {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-top: 15px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+        }
+
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+        }
+
+        .footer {
+            text-align: center;
+            padding: 30px;
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        .no-data {
+            text-align: center;
+            color: #666;
+            padding: 40px;
+        }
+
+        .refresh-btn {
+            background: #4ade80;
+            color: #1a1a2e;
+            font-weight: 600;
+        }
+
+        .refresh-btn:hover {
+            background: #22c55e;
+        }
+
+        .inventory-card {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.2);
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 12px;
+        }
+
+        .inventory-info h3 {
+            font-size: 1rem;
+            margin-bottom: 5px;
+            color: #e0e0e0;
+        }
+
+        .inventory-info p {
+            font-size: 0.85rem;
+            color: #888;
+        }
+
+        .stock-level {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: #4ade80;
+        }
+
+        .stock-level.low {
+            color: #f87171;
+            animation: blink 1s infinite;
+        }
+
+        .stock-level.warning {
+            color: #fbbf24;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border-radius: 20px;
+            padding: 30px;
+            max-width: 500px;
+            width: 90%;
+            border: 2px solid #f87171;
+            box-shadow: 0 0 40px rgba(248, 113, 113, 0.3);
+            animation: modalSlideIn 0.3s ease;
+        }
+
+        @keyframes modalSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-20px) scale(0.95);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .modal h2 {
+            color: #f87171;
+            margin-bottom: 20px;
+            font-size: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .alert-item {
+            background: rgba(248, 113, 113, 0.1);
+            border-left: 4px solid #f87171;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+        }
+
+        .alert-item p {
+            color: #e0e0e0;
+            margin-bottom: 8px;
+            line-height: 1.5;
+        }
+
+        .alert-meta {
+            display: flex;
+            gap: 15px;
+            font-size: 0.85rem;
+            color: #888;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 12px;
+            margin-top: 25px;
+        }
+
+        .btn-danger {
+            background: #f87171;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 600;
+            flex: 1;
+            font-size: 0.95rem;
+        }
+
+        .btn-danger:hover {
+            background: #ef4444;
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: #e0e0e0;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 12px 24px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 600;
+            flex: 1;
+            font-size: 0.95rem;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .purchase-order {
+            background: rgba(251, 191, 36, 0.1);
+            border: 1px solid rgba(251, 191, 36, 0.3);
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 15px;
+        }
+
+        .purchase-order h3 {
+            color: #fbbf24;
+            margin-bottom: 15px;
+            font-size: 1.1rem;
+        }
+
+        .po-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .po-number {
+            font-family: monospace;
+            color: #888;
+            font-size: 0.85rem;
+        }
+
+        .po-table {
+            width: 100%;
+            margin-bottom: 15px;
+        }
+
+        .po-table th, .po-table td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .po-table th {
+            color: #888;
+            font-weight: 500;
+            font-size: 0.85rem;
+        }
+
+        .po-table td {
+            color: #e0e0e0;
+        }
+
+        .po-summary {
+            display: flex;
+            justify-content: space-between;
+            padding-top: 10px;
+            border-top: 2px solid rgba(251, 191, 36, 0.3);
+            margin-top: 10px;
+        }
+
+        .po-total {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: #fbbf24;
+        }
+
+        .tank-usage-list {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .tank-usage-list h4 {
+            color: #888;
+            font-size: 0.9rem;
+            margin-bottom: 10px;
+        }
+
+        .tank-usage-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            font-size: 0.9rem;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.95rem;
+            width: 100%;
+            margin-top: 15px;
+        }
+
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .consumption-rate {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            font-size: 0.9rem;
+            color: #888;
+        }
+
+        .days-select {
+            width: 100%;
+            margin-bottom: 10px;
+        }
+
+        .inventory-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .inventory-actions button {
+            flex: 1;
+            font-size: 0.85rem;
+            padding: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🌱 室内植物工厂</h1>
+            <p>自动化水培控制系统 - 实时监控与智能水肥管理</p>
+        </header>
+
+        <div class="status-bar">
+            <div class="status-item">
+                <div class="status-dot"></div>
+                <span>系统运行正常</span>
+            </div>
+            <div class="status-item">
+                <span id="lastUpdate">最后更新: --</span>
+            </div>
+            <button class="refresh-btn" onclick="refreshAllData()">🔄 刷新数据</button>
+        </div>
+
+        <div class="grid">
+            <div class="card chart-section">
+                <div class="section-header">
+                    <h2>📊 营养液消耗趋势</h2>
+                    <div class="controls">
+                        <select id="daysFilter" onchange="loadConsumptionData()">
+                            <option value="7">最近7天</option>
+                            <option value="14">最近14天</option>
+                            <option value="30">最近30天</option>
+                        </select>
+                        <select id="tankFilter" onchange="loadConsumptionData()">
+                            <option value="">所有种植槽</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="chart-container big-chart">
+                    <canvas id="consumptionChart"></canvas>
+                </div>
+                <div class="legend">
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #60a5fa;"></div>
+                        <span>水消耗量 (ml)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #fbbf24;"></div>
+                        <span>营养液消耗量 (ml)</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>🌿 实时种植槽状态</h2>
+                <div id="tanksContainer">
+                    <div class="no-data">加载中...</div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>📈 EC值变化趋势</h2>
+                <div class="controls" style="margin-bottom: 15px;">
+                    <select id="sensorTank" onchange="loadSensorHistory()">
+                        <option value="">选择种植槽</option>
+                    </select>
+                </div>
+                <div class="chart-container">
+                    <canvas id="sensorChart"></canvas>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>🚰 水阀控制日志</h2>
+                <div class="valve-log" id="valveLog">
+                    <div class="no-data">暂无记录</div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>📦 营养液库存</h2>
+                <div id="inventoryContainer">
+                    <div class="no-data">加载中...</div>
+                </div>
+                <div class="consumption-rate">
+                    <span>日消耗(A肥):</span>
+                    <span id="dailyConsumptionA">-- kg/天</span>
+                </div>
+                <div class="consumption-rate">
+                    <span>日消耗(B肥):</span>
+                    <span id="dailyConsumptionB">-- kg/天</span>
+                </div>
+                <div class="inventory-actions">
+                    <button class="btn-secondary" onclick="checkInventory()">🔍 检查库存</button>
+                    <button class="btn-primary" onclick="generatePurchaseOrder()">🧪 一键配药</button>
+                </div>
+            </div>
+
+            <div class="card chart-section" id="purchaseOrderCard" style="display: none;">
+                <div class="section-header">
+                    <h2>📋 采购单</h2>
+                    <div class="controls">
+                        <select id="poDaysFilter" class="days-select" onchange="generatePurchaseOrder()">
+                            <option value="15">15天用量</option>
+                            <option value="30" selected>30天用量</option>
+                            <option value="60">60天用量</option>
+                            <option value="90">90天用量</option>
+                        </select>
+                        <button class="btn-secondary" onclick="closePurchaseOrder()">关闭</button>
+                    </div>
+                </div>
+                <div id="purchaseOrderContent">
+                    <div class="no-data">点击"一键配药"生成采购单</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal-overlay" id="alertModal">
+            <div class="modal">
+                <h2>⚠️ 原液快没了！</h2>
+                <div id="alertContent"></div>
+                <div class="modal-actions">
+                    <button class="btn-danger" onclick="generatePurchaseOrderFromAlert()">🧪 立即配药</button>
+                    <button class="btn-secondary" onclick="acknowledgeAlerts()">知道了</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>室内植物工厂自动化水培控制系统 v1.0</p>
+            <p>EC传感器 · 液位传感器 · 电动水阀 · MQTT通信 · NumPy智能计算</p>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8000/api';
+        let consumptionChart, sensorChart;
+
+        function initCharts() {
+            const consumptionCtx = document.getElementById('consumptionChart').getContext('2d');
+            consumptionChart = new Chart(consumptionCtx, {
+                type: 'bar',
+                data: {
+                    labels: [],
+                    datasets: [
+                        {
+                            label: '水消耗量 (ml)',
+                            data: [],
+                            backgroundColor: 'rgba(96, 165, 250, 0.6)',
+                            borderColor: 'rgba(96, 165, 250, 1)',
+                            borderWidth: 2,
+                            borderRadius: 6
+                        },
+                        {
+                            label: '营养液消耗量 (ml)',
+                            data: [],
+                            backgroundColor: 'rgba(251, 191, 36, 0.6)',
+                            borderColor: 'rgba(251, 191, 36, 1)',
+                            borderWidth: 2,
+                            borderRadius: 6
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                            ticks: { color: '#888' }
+                        },
+                        y: {
+                            grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                            ticks: { color: '#888' }
+                        }
+                    }
+                }
+            });
+
+            const sensorCtx = document.getElementById('sensorChart').getContext('2d');
+            sensorChart = new Chart(sensorCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [
+                        {
+                            label: 'EC值',
+                            data: [],
+                            borderColor: 'rgba(251, 191, 36, 1)',
+                            backgroundColor: 'rgba(251, 191, 36, 0.1)',
+                            fill: true,
+                            tension: 0.4,
+                            borderWidth: 2
+                        },
+                        {
+                            label: '液位 (%)',
+                            data: [],
+                            borderColor: 'rgba(96, 165, 250, 1)',
+                            backgroundColor: 'rgba(96, 165, 250, 0.1)',
+                            fill: true,
+                            tension: 0.4,
+                            borderWidth: 2,
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: { color: '#888' }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                            ticks: { color: '#888', maxTicksLimit: 8 }
+                        },
+                        y: {
+                            type: 'linear',
+                            position: 'left',
+                            grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                            ticks: { color: '#fbbf24' },
+                            title: { display: true, text: 'EC值 (mS/cm)', color: '#888' }
+                        },
+                        y1: {
+                            type: 'linear',
+                            position: 'right',
+                            grid: { drawOnChartArea: false },
+                            ticks: { color: '#60a5fa' },
+                            title: { display: true, text: '液位 (%)', color: '#888' }
+                        }
+                    }
+                }
+            });
+        }
+
+        async function loadLatestSensors() {
+            try {
+                const res = await fetch(`${API_BASE}/sensors/latest`);
+                const data = await res.json();
+                updateTanksDisplay(data);
+                updateTankSelectors(data);
+            } catch (e) {
+                console.error('Failed to load sensor data:', e);
+            }
+        }
+
+        function updateTanksDisplay(tanks) {
+            const container = document.getElementById('tanksContainer');
+            
+            if (tanks.length === 0) {
+                container.innerHTML = '<div class="no-data">暂无传感器数据</div>';
+                return;
+            }
+
+            container.innerHTML = tanks.map(tank => `
+                <div class="tank-info">
+                    <div class="tank-header">
+                        <span class="tank-id">${tank.tank_id}</span>
+                        <span class="stage-badge">获取中...</span>
+                    </div>
+                    <div class="metrics">
+                        <div class="metric">
+                            <div class="metric-label">EC值</div>
+                            <div class="metric-value ec">${tank.ec_value.toFixed(2)} mS/cm</div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">液位</div>
+                            <div class="metric-value level">${tank.water_level.toFixed(1)}%</div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">温度</div>
+                            <div class="metric-value temp">${tank.temperature.toFixed(1)}°C</div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">更新时间</div>
+                            <div class="metric-value time">${formatTime(tank.timestamp)}</div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+
+            loadGrowthStages();
+        }
+
+        async function loadGrowthStages() {
+            try {
+                const res = await fetch(`${API_BASE}/growth-stages`);
+                const data = await res.json();
+                
+                const stageMap = {};
+                data.forEach(s => stageMap[s.tank_id] = s.stage);
+                
+                document.querySelectorAll('.stage-badge').forEach(badge => {
+                    const tankId = badge.closest('.tank-info').querySelector('.tank-id').textContent;
+                    badge.textContent = getStageName(stageMap[tankId] || 'vegetative');
+                });
+            } catch (e) {
+                console.error('Failed to load growth stages:', e);
+            }
+        }
+
+        function getStageName(stage) {
+            const names = {
+                seedling: '幼苗期',
+                vegetative: '生长期',
+                flowering: '开花期',
+                fruiting: '结果期'
+            };
+            return names[stage] || stage;
+        }
+
+        function updateTankSelectors(tanks) {
+            const selects = ['tankFilter', 'sensorTank'];
+            const tankIds = tanks.map(t => t.tank_id);
+            
+            selects.forEach(selectId => {
+                const select = document.getElementById(selectId);
+                const currentValue = select.value;
+                
+                tankIds.forEach(id => {
+                    if (!select.querySelector(`option[value="${id}"]`)) {
+                        const option = document.createElement('option');
+                        option.value = id;
+                        option.textContent = id;
+                        select.appendChild(option);
+                    }
+                });
+                
+                if (currentValue && tankIds.includes(currentValue)) {
+                    select.value = currentValue;
+                }
+            });
+        }
+
+        async function loadConsumptionData() {
+            const days = document.getElementById('daysFilter').value;
+            const tankId = document.getElementById('tankFilter').value;
+            
+            let url = `${API_BASE}/consumption/daily?days=${days}`;
+            if (tankId) url += `&tank_id=${tankId}`;
+            
+            try {
+                const res = await fetch(url);
+                const data = await res.json();
+                
+                consumptionChart.data.labels = data.map(d => d.date);
+                consumptionChart.data.datasets[0].data = data.map(d => d.water_consumed_ml);
+                consumptionChart.data.datasets[1].data = data.map(d => d.nutrient_consumed_ml);
+                consumptionChart.update();
+            } catch (e) {
+                console.error('Failed to load consumption data:', e);
+            }
+        }
+
+        async function loadSensorHistory() {
+            const tankId = document.getElementById('sensorTank').value;
+            if (!tankId) return;
+            
+            try {
+                const res = await fetch(`${API_BASE}/sensors/${tankId}/history?hours=24`);
+                const data = await res.json();
+                
+                sensorChart.data.labels = data.map(d => formatTime(d.timestamp));
+                sensorChart.data.datasets[0].data = data.map(d => d.ec_value);
+                sensorChart.data.datasets[1].data = data.map(d => d.water_level);
+                sensorChart.update();
+            } catch (e) {
+                console.error('Failed to load sensor history:', e);
+            }
+        }
+
+        async function loadValveLogs() {
+            try {
+                const res = await fetch(`${API_BASE}/valve-controls?limit=20`);
+                const data = await res.json();
+                
+                const container = document.getElementById('valveLog');
+                
+                if (data.length === 0) {
+                    container.innerHTML = '<div class="no-data">暂无控制记录</div>';
+                    return;
+                }
+
+                container.innerHTML = data.map(log => `
+                    <div class="log-item ${log.valve_type}">
+                        <div>
+                            <strong>${log.tank_id}</strong>
+                            <span style="margin-left: 10px;">
+                                ${log.valve_type === 'water' ? '💧 水阀' : '🧪 营养液阀'}
+                                开启 ${log.open_duration_ms}ms
+                            </span>
+                        </div>
+                        <div class="log-time">${formatTime(log.timestamp)}</div>
+                    </div>
+                `).join('');
+            } catch (e) {
+                console.error('Failed to load valve logs:', e);
+            }
+        }
+
+        function formatTime(isoString) {
+            const date = new Date(isoString);
+            return date.toLocaleString('zh-CN', {
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        function updateLastUpdate() {
+            document.getElementById('lastUpdate').textContent = 
+                `最后更新: ${new Date().toLocaleString('zh-CN')}`;
+        }
+
+        function refreshAllData() {
+            loadLatestSensors();
+            loadConsumptionData();
+            loadValveLogs();
+            loadInventoryData();
+            checkForAlerts();
+            if (document.getElementById('sensorTank').value) {
+                loadSensorHistory();
+            }
+            updateLastUpdate();
+        }
+
+        async function loadInventoryData() {
+            try {
+                const res = await fetch(`${API_BASE}/inventory`);
+                const data = await res.json();
+                
+                const container = document.getElementById('inventoryContainer');
+                
+                if (data.length === 0) {
+                    container.innerHTML = '<div class="no-data">暂无库存数据</div>';
+                    return;
+                }
+
+                container.innerHTML = data.map(item => {
+                    let stockClass = '';
+                    let daysLeft = '';
+                    
+                    if (item.current_stock_kg <= item.min_stock_kg) {
+                        stockClass = 'low';
+                    } else if (item.current_stock_kg <= item.min_stock_kg * 2) {
+                        stockClass = 'warning';
+                    }
+                    
+                    return `
+                        <div class="inventory-card">
+                            <div class="inventory-info">
+                                <h3>${item.name}</h3>
+                                <p>最低库存: ${item.min_stock_kg} kg · 单价: ¥${item.unit_price}/kg</p>
+                            </div>
+                            <div class="stock-level ${stockClass}">${item.current_stock_kg.toFixed(2)} kg</div>
+                        </div>
+                    `;
+                }).join('');
+
+                loadConsumptionRate();
+                
+            } catch (e) {
+                console.error('Failed to load inventory data:', e);
+            }
+        }
+
+        async function loadConsumptionRate(days = 7) {
+            try {
+                const res = await fetch(`${API_BASE}/inventory/consumption-rate?days=${days}`);
+                const data = await res.json();
+                
+                document.getElementById('dailyConsumptionA').textContent = `${data.a_fertilizer_kg.toFixed(4)} kg/天`;
+                document.getElementById('dailyConsumptionB').textContent = `${data.b_fertilizer_kg.toFixed(4)} kg/天`;
+                
+            } catch (e) {
+                console.error('Failed to load consumption rate:', e);
+            }
+        }
+
+        async function checkInventory() {
+            try {
+                const res = await fetch(`${API_BASE}/inventory/check`);
+                const data = await res.json();
+                
+                if (data.alerts && data.alerts.length > 0) {
+                    showAlertModal(data.alerts);
+                } else {
+                    alert('库存充足，暂无预警！');
+                }
+                
+                loadInventoryData();
+                
+            } catch (e) {
+                console.error('Failed to check inventory:', e);
+            }
+        }
+
+        async function checkForAlerts() {
+            try {
+                const res = await fetch(`${API_BASE}/alerts`);
+                const data = await res.json();
+                
+                if (data && data.length > 0) {
+                    showAlertModal(data);
+                }
+                
+            } catch (e) {
+                console.error('Failed to check alerts:', e);
+            }
+        }
+
+        function showAlertModal(alerts) {
+            const modal = document.getElementById('alertModal');
+            const content = document.getElementById('alertContent');
+            
+            content.innerHTML = alerts.map(alert => `
+                <div class="alert-item">
+                    <p>${alert.message}</p>
+                    <div class="alert-meta">
+                        <span>当前库存: ${alert.current_stock_kg.toFixed(2)} kg</span>
+                        <span>预计剩余: ${alert.estimated_days_left.toFixed(1)} 天</span>
+                        <span>日消耗: ${alert.daily_consumption_rate_kg.toFixed(4)} kg</span>
+                    </div>
+                </div>
+            `).join('');
+            
+            modal.classList.add('active');
+        }
+
+        function closeAlertModal() {
+            document.getElementById('alertModal').classList.remove('active');
+        }
+
+        async function acknowledgeAlerts() {
+            try {
+                const res = await fetch(`${API_BASE}/alerts`);
+                const alerts = await res.json();
+                
+                for (const alert of alerts) {
+                    await fetch(`${API_BASE}/alerts/${alert.id}/acknowledge`, {
+                        method: 'POST'
+                    });
+                }
+                
+                closeAlertModal();
+                
+            } catch (e) {
+                console.error('Failed to acknowledge alerts:', e);
+                closeAlertModal();
+            }
+        }
+
+        async function generatePurchaseOrder() {
+            closeAlertModal();
+            
+            const days = document.getElementById('poDaysFilter').value;
+            
+            try {
+                const res = await fetch(`${API_BASE}/purchase-orders/generate`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ days_coverage: parseInt(days) })
+                });
+                
+                const data = await res.json();
+                
+                if (data.error) {
+                    alert('生成采购单失败: ' + data.error);
+                    return;
+                }
+                
+                displayPurchaseOrder(data);
+                
+            } catch (e) {
+                console.error('Failed to generate purchase order:', e);
+                alert('生成采购单失败，请稍后重试');
+            }
+        }
+
+        async function generatePurchaseOrderFromAlert() {
+            const days = 30;
+            document.getElementById('poDaysFilter').value = days;
+            await generatePurchaseOrder();
+        }
+
+        function displayPurchaseOrder(data) {
+            const card = document.getElementById('purchaseOrderCard');
+            const content = document.getElementById('purchaseOrderContent');
+            
+            card.style.display = 'block';
+            
+            if ((!data.a_fertilizer_kg || data.a_fertilizer_kg <= 0) && 
+                (!data.b_fertilizer_kg || data.b_fertilizer_kg <= 0)) {
+                content.innerHTML = `
+                    <div class="purchase-order">
+                        <h3>✅ 库存充足，无需采购</h3>
+                        <p style="color: #888;">当前库存可满足使用需求。</p>
+                        <div class="consumption-rate">
+                            <span>A肥当前库存:</span>
+                            <span>${data.current_stock.a_kg.toFixed(2)} kg</span>
+                        </div>
+                        <div class="consumption-rate">
+                            <span>B肥当前库存:</span>
+                            <span>${data.current_stock.b_kg.toFixed(2)} kg</span>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+            
+            let tankDetailsHtml = '';
+            if (data.tank_details && data.tank_details.length > 0) {
+                tankDetailsHtml = `
+                    <div class="tank-usage-list">
+                        <h4>📊 各生长阶段配比参考</h4>
+                        ${data.tank_details.map(tank => `
+                            <div class="tank-usage-item">
+                                <span>${tank.tank_id} (${tank.stage_name})</span>
+                                <span>A:B = ${(tank.a_ratio * 100).toFixed(0)}% : ${(tank.b_ratio * 100).toFixed(0)}%</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            }
+            
+            content.innerHTML = `
+                <div class="purchase-order">
+                    <div class="po-header">
+                        <span>采购单编号</span>
+                        <span class="po-number">${data.order_number}</span>
+                    </div>
+                    
+                    <h3>🧪 采购清单</h3>
+                    <table class="po-table">
+                        <thead>
+                            <tr>
+                                <th>肥料类型</th>
+                                <th>名称</th>
+                                <th>数量</th>
+                                <th>单价</th>
+                                <th>小计</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${data.items.map(item => `
+                                <tr>
+                                    <td>${item.type}</td>
+                                    <td>${item.name}</td>
+                                    <td>${item.quantity_kg.toFixed(2)} kg</td>
+                                    <td>¥${item.unit_price.toFixed(2)}/kg</td>
+                                    <td>¥${item.subtotal.toFixed(2)}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                    
+                    <div class="consumption-rate">
+                        <span>当前库存 A肥:</span>
+                        <span>${data.current_stock.a_kg.toFixed(2)} kg</span>
+                    </div>
+                    <div class="consumption-rate">
+                        <span>当前库存 B肥:</span>
+                        <span>${data.current_stock.b_kg.toFixed(2)} kg</span>
+                    </div>
+                    <div class="consumption-rate">
+                        <span>日消耗 A肥:</span>
+                        <span>${data.consumption_rate.a_kg_per_day.toFixed(4)} kg</span>
+                    </div>
+                    <div class="consumption-rate">
+                        <span>日消耗 B肥:</span>
+                        <span>${data.consumption_rate.b_kg_per_day.toFixed(4)} kg</span>
+                    </div>
+                    
+                    <div class="po-summary">
+                        <span>采购总金额</span>
+                        <span class="po-total">¥${data.estimated_cost.toFixed(2)}</span>
+                    </div>
+                    
+                    ${tankDetailsHtml}
+                    
+                    <p style="margin-top: 15px; color: #4ade80; font-size: 0.95rem;">
+                        💡 ${data.summary}
+                    </p>
+                    
+                    <button class="btn-primary" onclick="markOrderCompleted('${data.order_number}')">
+                        ✅ 标记为已采购（入库）
+                    </button>
+                </div>
+            `;
+            
+            card.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function closePurchaseOrder() {
+            document.getElementById('purchaseOrderCard').style.display = 'none';
+        }
+
+        async function markOrderCompleted(orderNumber) {
+            if (!confirm('确认已完成采购并入库吗？这将自动更新库存数量。')) {
+                return;
+            }
+            
+            try {
+                const res = await fetch(`${API_BASE}/purchase-orders/${orderNumber}/status`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded'
+                    },
+                    body: 'status=completed'
+                });
+                
+                const data = await res.json();
+                
+                if (data.success) {
+                    alert('采购单已完成，库存已更新！');
+                    loadInventoryData();
+                    closePurchaseOrder();
+                } else {
+                    alert('操作失败: ' + data.message);
+                }
+                
+            } catch (e) {
+                console.error('Failed to update order status:', e);
+                alert('操作失败，请稍后重试');
+            }
+        }
+
+        document.getElementById('alertModal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                closeAlertModal();
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initCharts();
+            refreshAllData();
+            setInterval(refreshAllData, 60000);
+        });
+    </script>
+</body>
+</html>
